@@ -1,399 +1,190 @@
 package com.jk24.audiobookcreator.ui;
 
 import com.jk24.audiobookcreator.model.Audiobook;
-import com.jk24.audiobookcreator.processor.AudiobookProcessor;
-import com.jk24.audiobookcreator.service.PreferencesService;
+import com.jk24.audiobookcreator.processing.AudiobookProcessor;
+import com.jk24.audiobookcreator.processing.ProcessingProgress;
+import com.jk24.audiobookcreator.processing.ProcessingResult;
+import com.jk24.audiobookcreator.settings.UserSettings;
+import com.jk24.audiobookcreator.ui.component.ExplanationTooltip;
+import com.jk24.audiobookcreator.ui.component.Layouts;
+import com.jk24.audiobookcreator.ui.component.ToggleSwitch;
+import com.jk24.audiobookcreator.ui.style.Spacing;
+import com.jk24.audiobookcreator.ui.style.StyleClass;
+import com.jk24.audiobookcreator.ui.style.UiScale;
+import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import javafx.geometry.Insets;
-import javafx.scene.control.Button;
+import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.io.File;
-import java.util.List;
-import java.util.UUID;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
-import javafx.application.Platform;
-import javafx.scene.control.ListView;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Panel for displaying and tracking audiobook processing status.
- * This component shows a list of processing items with their current status
- * and provides UI controls for managing the processing queue.
- * <p>
- * Features:
- * - Live progress tracking for each audiobook
- * - Retry capability for failed items
- * - Queue management (clear completed)
- * - Expandable layout
+ * Panel that lists the audiobooks being processed with their progress and
+ * status. It starts the processing and lets a failed audiobook be tried
+ * again. Completed audiobooks stay in the list, or leave it as soon as they
+ * are completed if the user has chosen that. Any audiobook can be removed
+ * from the list; one that is still being processed is cancelled first.
  */
-public class ProcessingPanel extends VBox {
-    private final ObservableList<ProcessingItem> processingItems = FXCollections.observableArrayList();
-    private final ListView<ProcessingItem> processingListView;
-    private final ConcurrentHashMap<UUID, ProcessingItem> itemMap = new ConcurrentHashMap<>();
-    private AudiobookProcessor processor;
-    private PreferencesService preferencesService;
+final class ProcessingPanel extends VBox {
+    private static final Logger logger = LoggerFactory.getLogger(ProcessingPanel.class);
+
+    // The panel is never narrower than a card with the longest status, "Error while joining files and writing
+    // metadata", and the Retry button beside it need, next to the list's scroll bar. A list does not ask for
+    // the width of its cards by itself, and a card never shortens its status, so this has to be reviewed when
+    // a status text or the size of the text changes.
+    private static final double MIN_WIDTH = UiScale.of(400);
+
+    // Room for the heading and three cards
+    private static final double MIN_HEIGHT = UiScale.of(408);
+
+    private final AudiobookProcessor processor;
+    private final ObservableList<ProcessingItem> items = FXCollections.observableArrayList();
+    // The processing of each item that has not ended yet; cancelling it stops the work
+    private final Map<ProcessingItem, CompletableFuture<ProcessingResult>> unfinished = new HashMap<>();
+    private final ListView<ProcessingItem> listView;
+    private final ToggleSwitch removeCompletedSwitch;
 
     /**
-     * Creates a new processing panel with a list view and controls.
+     * Creates the panel with an empty list.
+     *
+     * @param settings supplies the choice to remove completed audiobooks, and remembers it when it is changed
      */
-    public ProcessingPanel() {
-        setPadding(new Insets(10));
-        setSpacing(10);
-        
-        // Set preferred height but allow expansion
-        setPrefHeight(408); // Default starting height
-        // Remove max height restriction to allow expansion
-        
-        // Add a style class instead of hardcoded styles
-        getStyleClass().add("processing-panel");
-        
-        // Title
+    ProcessingPanel(AudiobookProcessor processor, UserSettings settings) {
+        this.processor = processor;
+
+        setSpacing(Spacing.STANDARD);
+        setMinSize(MIN_WIDTH, MIN_HEIGHT);
+        getStyleClass().add(StyleClass.PANEL);
+
         Label titleLabel = new Label("Processing Status");
-        titleLabel.getStyleClass().add("panel-title");
-        
-        // List view
-        processingListView = new ListView<>(processingItems);
-        processingListView.setCellFactory(lv -> {
-            ProcessingItemCell cell = new ProcessingItemCell();
-            cell.setRetryHandler(event -> {
-                ProcessingItem item = cell.getCurrentItem();
-                if (item != null) {
-                    retryProcessing(item);
-                }
-            });
-            return cell;
-        });
-        processingListView.setPrefHeight(308); // Default height
-        processingListView.setMinHeight(200); // Minimum reasonable height
-        VBox.setVgrow(processingListView, Priority.ALWAYS); // Allow growing with container
-        processingListView.getStyleClass().add("processing-list"); // Add a class for styling
+        titleLabel.getStyleClass().add(StyleClass.TEXT_HEADING);
 
-        // Clear completed button
-        Button clearCompletedButton = new Button("Clear Completed");
-        clearCompletedButton.setOnAction(e -> clearCompletedItems());
+        listView = new ListView<>(items);
+        listView.setCellFactory(view -> new ProcessingItemCell(this::retry, this::remove));
+        listView.getStyleClass().add(StyleClass.PLAIN);
+        VBox.setVgrow(listView, Priority.ALWAYS);
 
-        getChildren().addAll(titleLabel, processingListView, clearCompletedButton);
-    }
-
-    /**
-     * Add an audiobook to the processing queue with a default pending state.
-     * This is mainly used for testing or for manual queue management.
-     * 
-     * @param audiobook the audiobook to add to the queue
-     * @return the created processing item
-     */
-    public ProcessingItem addProcessingItem(Audiobook audiobook) {
-        UUID uuid = UUID.randomUUID();
-        ProcessingItem item = new ProcessingItem(audiobook, uuid);
-        
-        // Add to both collections
-        processingItems.add(item);
-        itemMap.put(uuid, item);
-        
-        return item;
-    }
-    
-    /**
-     * Remove an audiobook from the processing queue
-     */
-    public void removeProcessingItem(Audiobook audiobook) {
-        // Find the item by audiobook
-        itemMap.entrySet().removeIf(entry -> entry.getValue().getAudiobook().equals(audiobook));
-        processingItems.removeIf(item -> item.getAudiobook().equals(audiobook));
-    }
-
-    /**
-     * Process an audiobook and track progress
-     */
-    public CompletableFuture<File> processAudiobook(AudiobookProcessor processor, Audiobook audiobook, File outputFile, File coverImage, PreferencesService preferencesService) {
-        this.processor = processor; // Store processor for retries
-        this.preferencesService = preferencesService;
-
-        // Get audio settings directly from the audiobook
-        int bitRate = audiobook.getAudioBitRate();
-        int samplingRate = audiobook.getAudioSamplingRate();
-        String qualityName = audiobook.getAudioQuality();
-        
-        // Log the audio quality settings that will be used for this processing job
-        System.out.println("----------------------------------------------------");
-        System.out.println("[" + outputFile.getName() + "] Processing with audiobook-specific audio settings:");
-        System.out.println("  - Quality preset: " + qualityName);
-        System.out.println("  - Bit Rate: " + bitRate + " bps");
-        System.out.println("  - Sampling Rate: " + samplingRate + " Hz");
-        System.out.println("----------------------------------------------------");
-
-        // Record the time when this processing started
-        final long startTimeMs = System.currentTimeMillis();
-
-        // Create a unique ID for this processing job
-        final UUID processId = UUID.randomUUID();
-
-        // Create a strongly referenced item and add it to the display list
-        final ProcessingItem item = new ProcessingItem(audiobook, processId);
-
-        // Store the filename to use in logs
-        final String filenameForLogs = outputFile.getName();
-
-        // Add the item to our collections on the UI thread
-        Platform.runLater(() -> {
-            // Initialize the item
-            item.setFilename(outputFile.getName());
-            item.setOutputFile(outputFile);
-            item.setCoverImage(coverImage);
-            item.setStatus("Starting");
-            item.setProgress(0.01);
-
-            // Add to collections
-            processingItems.add(item);
-            itemMap.put(processId, item);
-
-            // Ensure this item is visible
-            processingListView.scrollTo(item);
-            processingListView.refresh();
-
-            System.out.println("[" + filenameForLogs + "] Created ProcessingItem, initial progress 0.01");
+        removeCompletedSwitch = new ToggleSwitch("Autoremove");
+        removeCompletedSwitch.setTooltip(new ExplanationTooltip("""
+                Removes books
+                from the list when
+                they are complete"""));
+        removeCompletedSwitch.setSelected(settings.isRemoveCompleted());
+        removeCompletedSwitch.selectedProperty().addListener((observable, wasSelected, isSelected) -> {
+            settings.setRemoveCompleted(isSelected);
+            removeCompletedIfChosen();
         });
 
-        // Special flags for this processing job
-        final boolean[] isM4bOptimizationPath = new boolean[1];
-        isM4bOptimizationPath[0] = false;
-        final double[] lastProgressValue = new double[1];
-        lastProgressValue[0] = 0.0;
-        final AtomicLong lastUpdateMs = new AtomicLong(System.currentTimeMillis());
+        // The switch stands at the right end of the heading row. Neither it nor the heading is ever shortened;
+        // the smallest size of the window leaves room for both.
+        titleLabel.setMinWidth(Region.USE_PREF_SIZE);
+        removeCompletedSwitch.setMinWidth(Region.USE_PREF_SIZE);
+        HBox heading = new HBox(Spacing.STANDARD, titleLabel, Layouts.spacer(), removeCompletedSwitch);
+        heading.setAlignment(Pos.CENTER_LEFT);
 
-        // Direct progress handler with direct reference to this item
-        java.util.function.Consumer<Double> progressHandler = progress -> {
-            // Keep track of the book filename for debugging
-            String itemName = filenameForLogs;
+        getChildren().addAll(heading, listView);
+    }
 
-            // Detect M4B optimization path
-            if (progress == 0.01 && lastProgressValue[0] == 0.0) {
-                lastProgressValue[0] = progress;
-            } else if (progress == 0.1 && lastProgressValue[0] == 0.01) {
-                lastProgressValue[0] = progress;
-            } else if (progress >= 0.4 && lastProgressValue[0] == 0.1) {
-                isM4bOptimizationPath[0] = true;
-                lastProgressValue[0] = progress;
+    /**
+     * Adds an audiobook to the list and starts processing it.
+     * Must be called on the JavaFX application thread.
+     */
+    void process(Audiobook audiobook, File outputFile) {
+        ProcessingItem item = new ProcessingItem(audiobook, outputFile);
+        add(item);
+        listView.scrollTo(item);
+        start(item);
+    }
+
+    /**
+     * Returns whether an audiobook in the list that has not ended yet is being written to the given file.
+     */
+    boolean isWriting(File outputFile) {
+        return unfinished.keySet().stream().anyMatch(item -> item.getOutputFile().equals(outputFile));
+    }
+
+    /**
+     * Adds an item to the list without processing it, and follows it: when it is completed, it leaves the
+     * list if the user has chosen that. The preview of the user interface fills the list with items in
+     * every state this way.
+     */
+    void add(ProcessingItem item) {
+        items.add(item);
+        item.changesProperty().addListener(observable -> removeCompletedIfChosen());
+    }
+
+    /**
+     * Takes the completed items out of the list if the user has chosen that.
+     */
+    private void removeCompletedIfChosen() {
+        if (removeCompletedSwitch.isSelected()) {
+            items.removeIf(item -> item.getStatus() == ProcessingItem.Status.COMPLETED);
+        }
+    }
+
+    /**
+     * Takes an item out of the list. If it is still being processed, the processing is cancelled: its
+     * encodings are stopped and its temporary files are removed.
+     */
+    private void remove(ProcessingItem item) {
+        CompletableFuture<ProcessingResult> processing = unfinished.remove(item);
+        if (processing != null) {
+            logger.info("Cancelling the processing of '{}'", item.getFileName());
+            processing.cancel(true);
+        }
+        items.remove(item);
+    }
+
+    /**
+     * Processes a failed item again, from the start.
+     */
+    private void retry(ProcessingItem item) {
+        item.resetForRetry();
+        start(item);
+    }
+
+    /**
+     * Starts processing an item and keeps the item up to date while it runs.
+     */
+    private void start(ProcessingItem item) {
+        logger.info("Processing '{}' with audio quality '{}'",
+                item.getFileName(), item.getAudiobook().getAudioQuality());
+
+        // The reports come from background threads, often faster than they can be shown. A report that
+        // arrives before the one before it has been shown takes its place, so the item always gets the
+        // latest report and the window is asked to show at most one at a time.
+        AtomicReference<ProcessingProgress> latestReport = new AtomicReference<>();
+        CompletableFuture<ProcessingResult> processing =
+                processor.process(item.getAudiobook(), item.getOutputFile(), report -> {
+                    if (latestReport.getAndSet(report) == null) {
+                        Platform.runLater(() -> item.update(latestReport.getAndSet(null)));
+                    }
+                });
+        unfinished.put(item, processing);
+
+        processing.whenComplete((result, failure) -> Platform.runLater(() -> {
+            // The processing of a removed item was cancelled, and it has nothing left to show
+            if (processing.isCancelled()) {
+                return;
+            }
+            unfinished.remove(item, processing);
+            if (failure == null) {
+                item.markCompleted(result.warning());
             } else {
-                lastProgressValue[0] = progress;
+                item.markFailed(failure.getMessage() != null ? failure.getMessage() : failure.toString());
             }
-
-            // Throttling logic
-            long now = System.currentTimeMillis();
-            long lastUpdate = lastUpdateMs.get();
-            long updateThreshold = isM4bOptimizationPath[0] ? 50 : 
-                (progress < 0.1 || progress > 0.9) ? 100 :
-                (now - startTimeMs > 30000) ? 1000 : 250;
-
-            // Skip if updated too recently
-            if (now - lastUpdate < updateThreshold) {
-                return;
-            }
-
-            // Update timestamp
-            lastUpdateMs.set(now);
-
-            // Apply the update on UI thread
-            Platform.runLater(() -> {
-                // CRITICAL FIX: Get the item directly from our map using the process ID
-                // This ensures we always update the correct item even if UI cells get recycled
-                ProcessingItem targetItem = itemMap.get(processId);
-
-                if (targetItem != null) {
-                    System.out.println("[" + itemName + "] Progress update: " + progress + 
-                            (isM4bOptimizationPath[0] ? " (M4B optimization path)" : ""));
-
-                    // Update the item's progress
-                    boolean isHighProgress = isM4bOptimizationPath[0] ? progress >= 0.95 : progress >= 0.99;
-
-                    if (isHighProgress) {
-                        targetItem.setProgress(1.0);
-                        String currentStatus = targetItem.getStatus();
-                        if (!currentStatus.equals("Completed")) {
-                            targetItem.setStatus("Completed");
-                            System.out.println("[" + itemName + "] Status set to Completed");
-                        }
-                    } else {
-                        targetItem.setProgress(progress);
-                    }
-
-                    // IMPORTANT: Force the ListView to refresh all cells
-                    // This ensures all visible cells show the correct progress
-                    processingListView.refresh();
-                } else {
-                    System.out.println("[" + itemName + "] WARNING: Item not found for progress update: " + progress);
-                }
-            });
-        };
-
-        // Process the audiobook with our handler - pass audiobook for its quality settings
-        return processor.processAudiobook(audiobook, outputFile, coverImage, progressHandler, preferencesService)
-            .exceptionally(ex -> {
-                Platform.runLater(() -> {
-                    System.err.println("[" + filenameForLogs + "] ERROR: " + ex.getMessage());
-
-                    // Get the item directly from our map
-                    ProcessingItem targetItem = itemMap.get(processId);
-                    if (targetItem != null) {
-                        targetItem.setStatus("Error");
-                        processingListView.refresh();
-                    }
-                });
-                return null;
-            });
-    }
-
-    /**
-     * Overloaded method that ensures preferencesService is properly initialized
-     * Modified to make sure the call goes to the full method with safety checks
-     */
-    public CompletableFuture<File> processAudiobook(AudiobookProcessor processor, Audiobook audiobook, File outputFile, File coverImage) {
-        // Use the instance variable preferencesService instead of passing null
-        // This ensures audio quality settings will be properly applied
-        return processAudiobook(processor, audiobook, outputFile, coverImage, this.preferencesService);
-    }
-
-    /**
-     * Retry processing an item that previously failed
-     */
-    private void retryProcessing(ProcessingItem item) {
-        if (processor == null) {
-            System.err.println("Cannot retry: processor not available");
-            return;
-        }
-
-        // Get references to the necessary data
-        final Audiobook audiobook = item.getAudiobook();
-        final UUID processId = item.getUuid(); // Get the UUID for item identification
-        final File outputFile = item.getOutputFile();
-        final File coverImage = item.getCoverImage();
-        final String filenameForLogs = outputFile.getName();
-
-        // Reset the item status for retry
-        Platform.runLater(() -> {
-            item.resetForRetry();
-            processingListView.refresh();
-            System.out.println("[" + filenameForLogs + "] Retry - reset item status");
-        });
-
-        System.out.println("[" + filenameForLogs + "] Retrying processing");
-
-        // Get audio settings directly from the audiobook for consistency
-        int bitRate = audiobook.getAudioBitRate();
-        int samplingRate = audiobook.getAudioSamplingRate();
-        String qualityName = audiobook.getAudioQuality();
-
-        // Log the audio quality settings that will be used for this retry
-        System.out.println("----------------------------------------------------");
-        System.out.println("[" + filenameForLogs + "] Retrying with audiobook-specific audio settings:");
-        System.out.println("  - Quality preset: " + qualityName);
-        System.out.println("  - Bit Rate: " + bitRate + " bps");
-        System.out.println("  - Sampling Rate: " + samplingRate + " Hz");
-        System.out.println("----------------------------------------------------");
-
-        // Tracking state for this retry operation
-        final long startTimeMs = System.currentTimeMillis();
-        final AtomicLong lastUpdateMs = new AtomicLong(System.currentTimeMillis());
-
-        // Create a direct progress handler that uses the item's UUID to identify it
-        java.util.function.Consumer<Double> progressHandler = progress -> {
-            // Throttling logic
-            long now = System.currentTimeMillis();
-            long lastUpdate = lastUpdateMs.get();
-            long updateThreshold = (progress < 0.1 || progress > 0.9) ? 100 :
-                (now - startTimeMs > 30000) ? 1000 : 250;
-
-            // Skip update if not enough time has passed
-            if (now - lastUpdate < updateThreshold) {
-                return;
-            }
-
-            // Update timestamp
-            lastUpdateMs.set(now);
-
-            Platform.runLater(() -> {
-                // CRITICAL FIX: Look up the item directly using its UUID
-                // This ensures we always update the correct item
-                ProcessingItem targetItem = itemMap.get(processId);
-
-                if (targetItem != null) {
-                    System.out.println("[" + filenameForLogs + "] Retry progress: " + progress);
-
-                    // Update the item's progress
-                    if (progress >= 0.95) {
-                        targetItem.setProgress(1.0);
-                        if (!targetItem.getStatus().equals("Completed")) {
-                            targetItem.setStatus("Completed");
-                            System.out.println("[" + filenameForLogs + "] Status set to Completed");
-                        }
-                    } else {
-                        targetItem.setProgress(progress);
-                    }
-
-                    // Force refresh
-                    processingListView.refresh();
-                } else {
-                    System.out.println("[" + filenameForLogs + "] WARNING: Item not found for retry progress update");
-                }
-            });
-        };
-
-        // Process with our handler - using audiobook's quality settings
-        processor.processAudiobook(audiobook, outputFile, coverImage, progressHandler, preferencesService)
-            .exceptionally(ex -> {
-                Platform.runLater(() -> {
-                    System.err.println("[" + filenameForLogs + "] ERROR during retry: " + ex.getMessage());
-
-                    // Get the item using its UUID
-                    ProcessingItem targetItem = itemMap.get(processId);
-                    if (targetItem != null) {
-                        targetItem.setStatus("Error");
-                        processingListView.refresh();
-                    }
-                });
-                return null;
-            });
-    }
-
-    /**
-     * Clear all completed items
-     */
-    public void clearCompletedItems() {
-        // First get all items to remove
-        List<ProcessingItem> itemsToRemove = processingItems.stream()
-            .filter(item -> "Completed".equals(item.getStatus()))
-            .collect(java.util.stream.Collectors.toList());
-            
-        // Remove from the observable list
-        processingItems.removeAll(itemsToRemove);
-        
-        // Remove from the item map - use UUID for safe removal
-        for (ProcessingItem item : itemsToRemove) {
-            itemMap.remove(item.getUuid());
-        }
-        
-        // Refresh all visible cells after removing items
-        refreshVisibleCells();
-    }
-    
-    /**
-     * Force a refresh of all visible cells to ensure they display the correct state.
-     * This solves the issue where cells may show incorrect progress information.
-     */
-    private void refreshVisibleCells() {
-        // Force ListView to refresh all cells - this is the most reliable approach
-        processingListView.refresh();
-    }
-
-    /**
-     * Sets the preferences service to use for audio settings.
-     */
-    public void setPreferencesService(PreferencesService preferencesService) {
-        this.preferencesService = preferencesService;
+        }));
     }
 }

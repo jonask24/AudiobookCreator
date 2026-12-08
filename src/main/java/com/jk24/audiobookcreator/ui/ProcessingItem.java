@@ -1,269 +1,187 @@
 package com.jk24.audiobookcreator.ui;
 
 import com.jk24.audiobookcreator.model.Audiobook;
-import com.jk24.audiobookcreator.processor.AudiobookProcessor;
-import javafx.beans.property.DoubleProperty;
-import javafx.beans.property.SimpleDoubleProperty;
-import javafx.beans.property.SimpleStringProperty;
-import javafx.beans.property.StringProperty;
-import javafx.beans.property.ObjectProperty;
-import javafx.beans.property.SimpleObjectProperty;
+import com.jk24.audiobookcreator.processing.ProcessingProgress;
+import com.jk24.audiobookcreator.processing.ProcessingStep;
+import javafx.beans.property.ReadOnlyLongProperty;
+import javafx.beans.property.ReadOnlyLongWrapper;
+
 import java.io.File;
-import java.util.UUID;
 
 /**
- * Represents an audiobook that is being processed, with status tracking.
- * This class is designed for use with JavaFX UI binding, providing observable
- * properties that automatically update the UI when changed. It maintains:
- * - Progress information (0.0 to 1.0)
- * - Status information ("Pending", "Processing", "Completed", "Error")
- * - File information for retry operations
- * - Unique ID for identification
+ * One audiobook in the processing list: what is being created, how far it
+ * has come and how it ended. It is only used on the JavaFX application thread.
+ * <p>
+ * Whoever shows the item follows {@link #changesProperty()}, which changes
+ * whenever anything the item shows changes.
  */
-public class ProcessingItem {
+final class ProcessingItem {
+
+    /**
+     * The states an item goes through.
+     */
+    enum Status {
+        PENDING, PROCESSING, COMPLETED, FAILED
+    }
+
     private final Audiobook audiobook;
-    private final StringProperty filename = new SimpleStringProperty();
-    private final DoubleProperty progress = new SimpleDoubleProperty(0.0);
-    private final StringProperty status = new SimpleStringProperty("Pending");
-    private final UUID uuid; // Store the actual UUID object
-    
-    // Store retry information
-    private final ObjectProperty<File> outputFile = new SimpleObjectProperty<>();
-    private final ObjectProperty<File> coverImage = new SimpleObjectProperty<>();
-    
-    /**
-     * Creates a new processing item for the specified audiobook with a random UUID.
-     * Initially sets the filename from the audiobook title and
-     * status to "Pending".
-     * 
-     * @param audiobook the audiobook being processed
-     */
-    public ProcessingItem(Audiobook audiobook) {
-        this(audiobook, UUID.randomUUID());
-    }
-    
-    /**
-     * Creates a new processing item for the specified audiobook with the provided UUID.
-     * Initially sets the filename from the audiobook title and
-     * status to "Pending".
-     * 
-     * @param audiobook the audiobook being processed
-     * @param uuid the UUID to identify this item
-     */
-    public ProcessingItem(Audiobook audiobook, UUID uuid) {
+    private final File outputFile;
+    private double progress;
+    private Status status = Status.PENDING;
+    private ProcessingProgress lastProgress;
+    private String explanation;
+
+    // Counts the changes, so that whoever shows the item can follow it
+    private final ReadOnlyLongWrapper changes = new ReadOnlyLongWrapper();
+
+    ProcessingItem(Audiobook audiobook, File outputFile) {
         this.audiobook = audiobook;
-        this.uuid = uuid;
-        // We'll set the filename explicitly later, but initialize with a default
-        this.filename.set(audiobook.getTitle() + ".m4b");
+        this.outputFile = outputFile;
     }
-    
+
     /**
-     * Gets the audiobook being processed.
-     * 
-     * @return the audiobook
+     * A number that goes up whenever the progress, the status or anything else the item shows changes.
      */
-    public Audiobook getAudiobook() {
+    ReadOnlyLongProperty changesProperty() {
+        return changes.getReadOnlyProperty();
+    }
+
+    private void announceChange() {
+        changes.set(changes.get() + 1);
+    }
+
+    Audiobook getAudiobook() {
         return audiobook;
     }
-    
-    /**
-     * Gets the output filename.
-     * 
-     * @return the output filename
-     */
-    public String getFilename() {
-        return filename.get();
-    }
-    
-    /**
-     * Gets the filename property for binding.
-     * 
-     * @return the observable filename property
-     */
-    public StringProperty filenameProperty() {
-        return filename;
-    }
-    
-    /**
-     * Sets the output filename.
-     * 
-     * @param filename the filename to set
-     */
-    public void setFilename(String filename) {
-        this.filename.set(filename);
-    }
-    
-    /**
-     * Gets the current progress value (0.0 to 1.0).
-     * 
-     * @return the progress value
-     */
-    public double getProgress() {
-        return progress.get();
-    }
-    
-    /**
-     * Gets the progress property for binding.
-     * 
-     * @return the observable progress property
-     */
-    public DoubleProperty progressProperty() {
-        return progress;
-    }
-    
-    /**
-     * Sets the progress value and updates the status based on the progress.
-     * - 0 or less: "Pending"
-     * - 0.01 to 0.99: "Processing"
-     * - 1.0: "Completed"
-     * 
-     * @param progress the progress value to set (0.0 to 1.0)
-     */
-    public void setProgress(double progress) {
-        // Clamp the progress value to the valid range
-        double clampedProgress = Math.min(Math.max(progress, 0.0), 1.0);
-        
-        // Update the progress property
-        this.progress.set(clampedProgress);
-        
-        // Determine the appropriate status based on the progress value
-        if (clampedProgress <= 0) {
-            setStatus("Pending");
-        } else if (clampedProgress >= 0.99) { 
-            // Always explicitly set to "Completed" when progress is complete
-            String currentStatus = getStatus();
-            if (!"Completed".equals(currentStatus) && !"Error".equals(currentStatus)) {
-                setStatus("Completed");
-                // Make sure the progress shows as 100% complete
-                this.progress.set(1.0);
-            }
-        } else {
-            // Only update to "Processing" if not in a special state like "Error"
-            String currentStatus = getStatus();
-            if ("Pending".equals(currentStatus) || "Processing".equals(currentStatus) || "Starting".equals(currentStatus)) {
-                setStatus("Processing");
-            }
-        }
-    }
-    
-    /**
-     * Gets the current status.
-     * 
-     * @return the status string
-     */
-    public String getStatus() {
-        return status.get();
-    }
-    
-    /**
-     * Gets the status property for binding.
-     * 
-     * @return the observable status property
-     */
-    public StringProperty statusProperty() {
-        return status;
-    }
-    
-    /**
-     * Sets the status directly.
-     * This can be used to set custom statuses like "Error" that
-     * aren't automatically set by progress changes.
-     * 
-     * @param status the status to set
-     */
-    public void setStatus(String status) {
-        this.status.set(status);
-    }
-    
-    /**
-     * Gets the unique ID of this processing item.
-     * 
-     * @return the UUID that uniquely identifies this item
-     */
-    public UUID getUuid() {
-        return uuid;
-    }
-    
-    /**
-     * Gets the output file for retry operations.
-     * 
-     * @return the output file
-     */
-    public File getOutputFile() {
-        return outputFile.get();
-    }
-    
-    /**
-     * Gets the output file property for binding.
-     * 
-     * @return the observable output file property
-     */
-    public ObjectProperty<File> outputFileProperty() {
+
+    File getOutputFile() {
         return outputFile;
     }
-    
+
     /**
-     * Sets the output file for retry operations.
-     * 
-     * @param outputFile the output file to set
+     * Returns the name of the file that is being created.
      */
-    public void setOutputFile(File outputFile) {
-        this.outputFile.set(outputFile);
+    String getFileName() {
+        return outputFile.getName();
     }
-    
+
     /**
-     * Gets the cover image file for retry operations.
-     * 
-     * @return the cover image file
+     * Returns the name of the folder the file is saved in. A folder without a name, such as the top of a
+     * drive, is named by its path; a file without a folder gives an empty text.
      */
-    public File getCoverImage() {
-        return coverImage.get();
+    String getFolderName() {
+        File folder = outputFile.getAbsoluteFile().getParentFile();
+        if (folder == null) {
+            return "";
+        }
+        return folder.getName().isEmpty() ? folder.getPath() : folder.getName();
     }
-    
+
     /**
-     * Gets the cover image property for binding.
-     * 
-     * @return the observable cover image property
+     * Returns the progress from 0.0 to 1.0.
      */
-    public ObjectProperty<File> coverImageProperty() {
-        return coverImage;
+    double getProgress() {
+        return progress;
     }
-    
-    /**
-     * Sets the cover image file for retry operations.
-     * 
-     * @param coverImage the cover image to set
-     */
-    public void setCoverImage(File coverImage) {
-        this.coverImage.set(coverImage);
+
+    Status getStatus() {
+        return status;
     }
-    
+
     /**
-     * Resets the item for retry after a processing error.
-     * Sets progress back to 0 and status to "Pending".
+     * Returns what to show as the status: the step that is under way while the item is processing, the
+     * step it failed in if it has failed, and otherwise the state it is in.
      */
-    public void resetForRetry() {
-        setProgress(0.0);
-        setStatus("Pending");
+    String getStatusText() {
+        return switch (status) {
+            case PENDING -> "Pending";
+            case PROCESSING -> describe(lastProgress);
+            case COMPLETED -> explanation == null ? "Completed" : "Completed with a warning";
+            case FAILED -> lastProgress == null ? "Error" : "Error while " + describeFailedStep(lastProgress.step());
+        };
     }
-    
+
     /**
-     * Compares this ProcessingItem to another object.
-     * Two ProcessingItems are equal if they have the same UUID.
+     * Returns what there is to tell beyond the status: why processing failed, or what the user should know
+     * about a completed audiobook. Null if there is nothing to tell.
      */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj) return true;
-        if (obj == null || getClass() != obj.getClass()) return false;
-        ProcessingItem other = (ProcessingItem) obj;
-        return uuid.equals(other.uuid);
+    String getExplanation() {
+        return explanation;
     }
-    
+
     /**
-     * Returns a hash code value consistent with equals().
+     * Records how far processing has come and which step it is at, and
+     * marks the item as processing. A fraction outside 0.0 to 1.0 is
+     * adjusted to that range, and one lower than the current progress is
+     * ignored. Nothing changes once the item is completed or has failed.
      */
-    @Override
-    public int hashCode() {
-        return uuid.hashCode();
+    void update(ProcessingProgress newProgress) {
+        if (status == Status.COMPLETED || status == Status.FAILED) {
+            return;
+        }
+        progress = Math.max(progress, Math.min(Math.max(newProgress.fraction(), 0.0), 1.0));
+        status = Status.PROCESSING;
+        lastProgress = newProgress;
+        announceChange();
+    }
+
+    /**
+     * Records that the audiobook was created.
+     *
+     * @param warning what the user should know about the finished audiobook, or null if there is nothing
+     */
+    void markCompleted(String warning) {
+        progress = 1.0;
+        status = Status.COMPLETED;
+        explanation = warning;
+        announceChange();
+    }
+
+    /**
+     * Records that processing failed. The progress stays where it was, which shows how far processing came.
+     *
+     * @param reason why it failed
+     */
+    void markFailed(String reason) {
+        status = Status.FAILED;
+        explanation = reason;
+        announceChange();
+    }
+
+    /**
+     * Puts a failed item back in its initial state so that it can be processed again.
+     */
+    void resetForRetry() {
+        progress = 0.0;
+        status = Status.PENDING;
+        lastProgress = null;
+        explanation = null;
+        announceChange();
+    }
+
+    /**
+     * Names the step that is under way, with the number of encoded files while the files are encoded.
+     */
+    private static String describe(ProcessingProgress progress) {
+        return switch (progress.step()) {
+            case READING_FILES -> "Reading file info";
+            case WAITING_FOR_THREAD -> "Waiting for a free thread";
+            case ENCODING -> "Encoding to AAC · " + progress.filesEncoded() + " of " + progress.fileCount()
+                    + (progress.fileCount() == 1 ? " file" : " files");
+            case WRITING_FILE -> "Joining files and writing metadata";
+        };
+    }
+
+    /**
+     * Names the work of a step after "while". Reading the files is the first part of the preparations, which also
+     * check that there is room for the temporary files, so a failure in it is a failure while preparing. An
+     * encoding that fails has always started, so a failure while waiting for a thread is one while encoding.
+     */
+    private static String describeFailedStep(ProcessingStep step) {
+        return switch (step) {
+            case READING_FILES -> "preparing";
+            case WAITING_FOR_THREAD, ENCODING -> "encoding to AAC";
+            case WRITING_FILE -> "joining files and writing metadata";
+        };
     }
 }

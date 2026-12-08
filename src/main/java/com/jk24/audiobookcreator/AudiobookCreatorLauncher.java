@@ -1,16 +1,27 @@
 package com.jk24.audiobookcreator;
 
-import com.jk24.audiobookcreator.ui.AudioMergerApp;
+import com.jk24.audiobookcreator.ui.AudiobookCreatorApp;
+import javafx.application.Application;
 
 /**
- * Launcher class for the Audiobook Creator application.
- * This class serves as the main entry point that will be used
- * by the packaging tools to create executables.
+ * Entry point of the application.
+ * <p>
+ * It is kept separate from the JavaFX application class so that the
+ * application also starts from a plain JAR file, where the main class may
+ * not extend {@link Application}.
  */
-public class AudiobookCreatorLauncher {
+public final class AudiobookCreatorLauncher {
 
-   public static void main(String[] args) {
-        // Launch the JavaFX application
-        javafx.application.Application.launch(AudioMergerApp.class, args);
-   }
+    private AudiobookCreatorLauncher() {
+    }
+
+    public static void main(String[] args) {
+        // The window style that lets the application draw in the title bar is a preview feature of JavaFX.
+        // JavaFX allows preview features only when the first property is set before it starts, and prints a
+        // note about them at every start unless the second one is set as well.
+        System.setProperty("javafx.enablePreview", "true");
+        System.setProperty("javafx.suppressPreviewWarning", "true");
+
+        Application.launch(AudiobookCreatorApp.class, args);
+    }
 }

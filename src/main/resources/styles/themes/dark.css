@@ -1,0 +1,43 @@
+/*
+ * The colours of the dark theme.
+ *
+ * A theme is this list of colours and nothing else: application.css decides
+ * where each colour is used. To add a theme, copy this file, change the
+ * colours and add the theme to the Theme enum.
+ */
+.root {
+    /* Backgrounds: the window, a panel in the window, a card in a panel, and lists and text fields */
+    -color-window: #121010;
+    -color-panel: #191717;
+    -color-card: #211f1f;
+    -color-field: #211f1f;
+
+    /* Controls: the shade JavaFX draws spinners and scroll bars in, then two shades for what lies under the pointer:
+       a file row or a spinner arrow, and a window button or a row of a drop-down list */
+    -color-base: #2a2828;
+    -color-control: #2a2828;
+    -color-control-hover: #353232;
+
+    /* Borders: the faint one around panels and cards, and the clearer one around fields and buttons */
+    -color-border-subtle: #2b2929;
+    -color-border: #726e6e;
+
+    /* The unfilled part of a progress bar */
+    -color-track: #3a3737;
+
+    /* The shade behind a button or a note that lies on a picture */
+    -color-overlay: rgba(18, 16, 16, 0.72);
+
+    /* Text: the normal text, and text that is there for the moment such as a hint or a status */
+    -color-text: #f5f5f5;
+    -color-text-muted: #9a9696;
+
+    /* Accent: the selected row, and the control that has focus or the pointer over it */
+    -color-accent: #22d3ee;
+    -color-accent-subtle: rgba(34, 211, 238, 0.14);
+
+    /* Outcomes: success, and failure or something that removes. The button that starts processing lights up in
+       the colour of success. */
+    -color-success: #1ec997;
+    -color-danger: #e5534b;
+}

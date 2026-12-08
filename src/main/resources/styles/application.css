@@ -1,0 +1,715 @@
+/*
+ * The appearance of the whole user interface, shared by every theme.
+ *
+ * No colour is written here. Each colour is a name starting with "-color-"
+ * that the chosen theme in themes/ defines, so the themes differ in colours
+ * only. Two things stand where a colour could and are not colours of a
+ * theme: "transparent", which is the absence of a colour, and
+ * "-surface-color", which a part sets to the theme colour of its own
+ * background so that what lies on it can take the same colour.
+ *
+ * Every size is in the pixels of the design. The stylesheet is scaled as it
+ * is loaded, by the factor in UiScale, so that it grows or shrinks together
+ * with the sizes in the Java code. A size must be written in px for that.
+ *
+ * The style classes are of four kinds, and the Java code refers to them
+ * through the StyleClass constants:
+ *   - parts:   panel, card, row, well, labeled-field with its legend,
+ *              icon-button, corner-button, window-button, icon, status-dot,
+ *              switch with its switch-track and switch-knob
+ *   - forms:   plain, compact and overlay, which change how a part is drawn
+ *   - roles:   success, danger, start, muted. A role gives a part or a
+ *              standard control the colour of its purpose
+ *   - text:    text-title, text-heading, text-strong, text-small
+ */
+
+/* ---- Typeface ---- */
+
+/* The typeface follows with the application, so the text looks the same on every computer */
+@font-face {
+    font-family: "Urbanist";
+    src: url("../fonts/Urbanist-Regular.ttf");
+}
+
+@font-face {
+    font-family: "Urbanist";
+    src: url("../fonts/Urbanist-Bold.ttf");
+}
+
+/*
+ * The size of ordinary text. Small text, legends, titles and tooltips have
+ * sizes of their own, chosen in step with this one.
+ */
+.root {
+    -fx-font-family: "Urbanist";
+    -fx-font-size: 14px;
+}
+
+/* ---- Colours of the standard JavaFX controls ---- */
+
+/* JavaFX derives the look of its controls from these, so they follow the theme without rules of their own */
+.root {
+    -fx-base: -color-base;
+    -fx-background-color: -color-window;
+    -fx-control-inner-background: -color-field;
+    -fx-accent: -color-accent;
+    -fx-focus-color: -color-accent;
+    -fx-faint-focus-color: transparent;
+    -fx-text-base-color: -color-text;
+    -fx-text-background-color: -color-text;
+    -fx-text-inner-color: -color-text;
+
+    /* The background that a part lies on. A label set into a frame hides the frame with it. */
+    -surface-color: -color-window;
+}
+
+/* Tooltips and drop-down lists are small windows of their own and draw their own background */
+.root.popup {
+    -fx-background-color: transparent;
+}
+
+/*
+ * A tooltip takes the text style of the node it belongs to unless it has
+ * one of its own, so every tooltip is given the same plain text. It appears
+ * a little sooner than the standard second.
+ */
+.tooltip {
+    -fx-font-size: 15px;
+    -fx-font-weight: normal;
+    -fx-show-delay: 500ms;
+}
+
+/* ---- Frames ---- */
+
+/*
+ * The weight of every frame, set in one place. Each part chooses the colour
+ * of its own frame below. The frames that leave out a side, on the spinner's
+ * arrows, have the same weight on their other sides. LabeledField and
+ * CoverImagePane in the Java code reckon with this weight too.
+ */
+.button,
+.combo-box,
+.text-field,
+.list-view,
+.list-cell,
+.row,
+.panel,
+.card,
+.well,
+.labeled-field,
+.switch .switch-track {
+    -fx-border-width: 1px;
+}
+
+/* ---- Buttons and drop-downs ---- */
+
+/*
+ * A button is its frame and what stands in it: it has no background of its own, in any state. The round
+ * buttons that lie on a picture or on the corner of a card, and the buttons of the window, are the exceptions.
+ */
+.button,
+.combo-box {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-background-radius: 10px;
+    -fx-border-color: -color-border;
+    -fx-border-radius: 10px;
+}
+
+.button {
+    -fx-padding: 7px 14px;
+}
+
+/* Under the pointer, or reached with the keyboard, a control lights up: its frame, its text and its icon */
+.button:hover,
+.button:focus-visible {
+    -fx-border-color: -color-accent;
+}
+
+.button:hover,
+.button:focus-visible {
+    -fx-text-fill: -color-accent;
+}
+
+/* The text of a button that stands for something not chosen yet; it lights up like any other */
+.button.muted {
+    -fx-text-fill: -color-text-muted;
+}
+
+.button.muted:hover,
+.button.muted:focus-visible {
+    -fx-text-fill: -color-accent;
+}
+
+.button:hover .icon,
+.button:focus-visible .icon {
+    -fx-fill: -color-accent;
+}
+
+.button.icon-button {
+    -fx-padding: 7px 8px;
+}
+
+/* A button that fills a frame drawn by the part it lies in: it only shows a frame when reached with the keyboard */
+.button.plain {
+    -fx-border-color: transparent;
+}
+
+.button.plain:focus-visible {
+    -fx-border-color: -color-accent;
+}
+
+/*
+ * Something that lies on a picture. Its shaded backdrop lets it be read on
+ * any picture. Its ends are half circles, so a button on a picture is round:
+ * a radius larger than a part is brought down to half its size.
+ */
+.overlay {
+    -fx-background-color: -color-overlay;
+    -fx-background-radius: 100px;
+}
+
+.label.overlay {
+    -fx-padding: 2px 8px;
+}
+
+.button.overlay {
+    -fx-background-color: -color-overlay;
+    -fx-border-radius: 100px;
+    -fx-padding: 0;
+}
+
+.button.overlay {
+    -fx-border-color: transparent;
+}
+
+.button.overlay:hover,
+.button.overlay:focus-visible {
+    -fx-border-color: -color-accent;
+}
+
+/* A button that removes lights up in the colour of danger instead */
+.icon-button.danger:hover,
+.icon-button.danger:focus-visible {
+    -fx-border-color: -color-danger;
+}
+
+.icon-button.danger:hover .icon,
+.icon-button.danger:focus-visible .icon {
+    -fx-fill: -color-danger;
+}
+
+/*
+ * A small round button on the corner of a card, centred on its frame. It
+ * has the background of the card so that the frame does not show through.
+ * It is grey, and as it removes, it lights up in the colour of danger.
+ */
+.button.corner-button {
+    -fx-background-color: -color-card;
+    -fx-background-radius: 100px;
+    -fx-border-radius: 100px;
+    -fx-padding: 0;
+}
+
+.button.corner-button .icon {
+    -fx-fill: -color-text-muted;
+}
+
+.button.corner-button:hover,
+.button.corner-button:focus-visible {
+    -fx-border-color: -color-danger;
+}
+
+.button.corner-button:hover .icon,
+.button.corner-button:focus-visible .icon {
+    -fx-fill: -color-danger;
+}
+
+/* The button that starts the work lights up in the green of a completed audiobook instead */
+.icon-button.start:hover,
+.icon-button.start:focus-visible {
+    -fx-border-color: -color-success;
+}
+
+.icon-button.start:hover .icon,
+.icon-button.start:focus-visible .icon {
+    -fx-fill: -color-success;
+}
+
+/* The window's own buttons in the title bar: flat and square, lit up under the pointer */
+.window-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+
+.window-button:hover {
+    -fx-background-color: -color-control-hover;
+    -fx-border-color: transparent;
+}
+
+.window-button:hover .icon {
+    -fx-fill: -color-text;
+}
+
+.window-button.danger:hover {
+    -fx-background-color: -color-danger;
+}
+
+.icon {
+    -fx-fill: -color-text;
+}
+
+.muted > .icon {
+    -fx-fill: -color-text-muted;
+}
+
+/* ---- Text fields ---- */
+
+.text-field {
+    -fx-background-color: -color-field;
+    -fx-background-insets: 0;
+    -fx-background-radius: 10px;
+    -fx-border-color: -color-border;
+    -fx-border-radius: 10px;
+    -fx-padding: 7px 10px;
+}
+
+/* A spinner is a text field with two small buttons; together they have the shape of one control */
+.spinner {
+    -fx-background-color: transparent;
+}
+
+.spinner > .text-field {
+    -fx-background-radius: 10px 0 0 10px;
+    -fx-border-radius: 10px 0 0 10px;
+}
+
+.spinner > .increment-arrow-button,
+.spinner > .decrement-arrow-button {
+    -fx-background-color: -color-control;
+    -fx-background-insets: 0;
+    -fx-border-color: -color-border;
+    -fx-border-width: 1px 1px 1px 0;
+}
+
+.spinner > .increment-arrow-button {
+    -fx-background-radius: 0 10px 0 0;
+    -fx-border-radius: 0 10px 0 0;
+    -fx-border-width: 1px 1px 0 0;
+}
+
+.spinner > .decrement-arrow-button {
+    -fx-background-radius: 0 0 10px 0;
+    -fx-border-radius: 0 0 10px 0;
+}
+
+/* ---- Lists ---- */
+
+/* The padding keeps the rows inside the rounded corners */
+.list-view {
+    -fx-background-color: -color-field;
+    -fx-background-radius: 12px;
+    -fx-border-color: -color-border-subtle;
+    -fx-border-radius: 12px;
+    -fx-padding: 6px;
+}
+
+/* Every row has the background of the list, instead of every second row being shaded */
+.list-cell {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8px;
+    -fx-border-color: transparent;
+    -fx-border-radius: 8px;
+    -fx-padding: 6px 10px;
+}
+
+/* A list whose rows draw themselves, as cards do: the list and its rows are invisible */
+.list-view.plain {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+
+.list-view.plain .list-cell {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+
+/*
+ * Rows that lie close together. Each row has a thin gap above and below it,
+ * and the gap where dragged rows will land lights up.
+ */
+.list-view.plain.compact .list-cell {
+    -fx-border-radius: 0;
+    -fx-border-width: 2px 0 2px 0;
+}
+
+.list-view.plain.compact .list-cell:drop-above {
+    -fx-border-color: -color-accent transparent transparent transparent;
+}
+
+.list-view.plain.compact .list-cell:drop-below {
+    -fx-border-color: transparent transparent -color-accent transparent;
+}
+
+/* The value shown in a closed drop-down is a list row too, but is never highlighted */
+.combo-box > .list-cell {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 6px 4px 6px 10px;
+}
+
+.combo-box-popup .list-cell:hover,
+.combo-box-popup .list-cell:selected {
+    -fx-background-color: -color-control-hover;
+    -fx-border-color: transparent;
+}
+
+/* ---- Scroll bars ---- */
+
+/*
+ * A hairline along the edge with a narrow thumb on it, without arrow
+ * buttons. Under the pointer, and while the thumb is dragged, the line gives
+ * way to an ordinary rounded thumb that is easy to take hold of. The bar is
+ * as wide in every state; only its padding changes, so nothing beside it
+ * moves when the pointer comes.
+ */
+.scroll-bar {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+}
+
+.scroll-bar .track-background {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+}
+
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+
+.scroll-bar .increment-arrow,
+.scroll-bar .decrement-arrow {
+    -fx-shape: " ";
+    -fx-padding: 0;
+}
+
+.scroll-bar:vertical {
+    -fx-pref-width: 10px;
+    -fx-padding: 2px 4px;
+}
+
+.scroll-bar:horizontal {
+    -fx-pref-height: 10px;
+    -fx-padding: 4px 2px;
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: -color-border;
+    -fx-background-insets: 0;
+    -fx-background-radius: 1px;
+}
+
+.scroll-bar .track {
+    -fx-background-color: -color-track;
+    -fx-border-color: transparent;
+}
+
+.scroll-bar:vertical .track {
+    -fx-background-insets: 0 0.5px;
+}
+
+.scroll-bar:horizontal .track {
+    -fx-background-insets: 0.5px 0;
+}
+
+.scroll-bar:vertical:hover,
+.scroll-bar:vertical:pressed {
+    -fx-padding: 2px 1px;
+}
+
+.scroll-bar:horizontal:hover,
+.scroll-bar:horizontal:pressed {
+    -fx-padding: 1px 2px;
+}
+
+.scroll-bar:hover .track,
+.scroll-bar:pressed .track {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar:hover .thumb,
+.scroll-bar:pressed .thumb {
+    -fx-background-color: -color-text-muted;
+    -fx-background-radius: 4px;
+}
+
+/* Where two scroll bars meet */
+.list-view .corner {
+    -fx-background-color: transparent;
+}
+
+/* ---- Switches ---- */
+
+/*
+ * A choice that is on or off: its text with a small track after it. The
+ * text keeps the colour of the text in every state, and the track keeps the
+ * colour of a frame. While the choice is off the knob is muted and stands to
+ * the left; switched on it has the colour of the text and stands to the
+ * right. Like a button the track is a frame without background. Under the
+ * pointer the track and the knob light up, but not the text. The track and
+ * the knob have half circles as ends, from a radius larger than they are.
+ */
+.switch {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-text-fill: -color-text;
+}
+
+.switch .switch-track {
+    -fx-alignment: center-left;
+    -fx-background-color: transparent;
+    -fx-background-radius: 100px;
+    -fx-border-color: -color-border;
+    -fx-border-radius: 100px;
+    -fx-padding: 0 4px;
+}
+
+.switch .switch-knob {
+    -fx-background-color: -color-text-muted;
+    -fx-background-radius: 100px;
+}
+
+.switch:selected .switch-track {
+    -fx-alignment: center-right;
+}
+
+.switch:selected .switch-knob {
+    -fx-background-color: -color-text;
+}
+
+.switch:hover .switch-track,
+.switch:focus-visible .switch-track {
+    -fx-border-color: -color-accent;
+}
+
+.switch:hover .switch-knob,
+.switch:focus-visible .switch-knob {
+    -fx-background-color: -color-accent;
+}
+
+/* ---- Split panes ---- */
+
+/*
+ * Two parts side by side with a divider between them that can be dragged.
+ * The divider is the gap between the parts; under the pointer a short line
+ * in the middle of it lights up.
+ */
+.split-pane {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.split-pane > .split-pane-divider {
+    -fx-background-color: transparent;
+    -fx-padding: 0 5px;
+}
+
+.split-pane > .split-pane-divider > .horizontal-grabber {
+    -fx-background-color: transparent;
+    -fx-background-radius: 1px;
+    -fx-shape: null;
+    -fx-padding: 24px 1px;
+}
+
+.split-pane > .split-pane-divider:hover > .horizontal-grabber,
+.split-pane > .split-pane-divider:pressed > .horizontal-grabber {
+    -fx-background-color: -color-accent;
+}
+
+/* ---- Progress bars ---- */
+
+/* A thin line; its filled part has the colour of the text until the outcome is known */
+.progress-bar {
+    -fx-background-color: transparent;
+}
+
+.progress-bar > .track {
+    -fx-background-color: -color-track;
+    -fx-background-insets: 0;
+    -fx-background-radius: 4px;
+}
+
+.progress-bar > .bar {
+    -fx-background-color: -color-text;
+    -fx-background-insets: 0;
+    -fx-background-radius: 4px;
+    -fx-padding: 2px;
+}
+
+.progress-bar.success > .bar {
+    -fx-background-color: -color-success;
+}
+
+.progress-bar.danger > .bar {
+    -fx-background-color: -color-danger;
+}
+
+/* ---- Parts ---- */
+
+.panel,
+.card {
+    -fx-border-color: -color-border-subtle;
+}
+
+.panel {
+    -surface-color: -color-panel;
+    -fx-background-color: -color-panel;
+    -fx-background-radius: 16px;
+    -fx-border-radius: 16px;
+    -fx-padding: 16px;
+}
+
+.card {
+    -fx-background-color: -color-card;
+    -fx-background-radius: 12px;
+    -fx-border-radius: 12px;
+    -fx-padding: 12px 14px;
+}
+
+/*
+ * A frame that holds a picture, or what adds one. It is drawn like the frame
+ * of a field and lights up under the pointer. What lies on the picture is
+ * always shown.
+ */
+.well {
+    -fx-border-color: -color-border;
+    -fx-border-radius: 12px;
+}
+
+.well:hover {
+    -fx-border-color: -color-accent;
+}
+
+/* The button fills the frame inside its line, so its corners are tighter by the width of the line */
+.well > .button.plain {
+    -fx-background-radius: 11px;
+    -fx-border-radius: 11px;
+}
+
+.row {
+    -fx-background-color: -color-card;
+    -fx-background-radius: 8px;
+    -fx-border-color: transparent;
+    -fx-border-radius: 8px;
+    -fx-padding: 3px 6px 3px 6px;
+}
+
+.row:hover {
+    -fx-background-color: -color-control;
+}
+
+.list-cell:selected > .row {
+    -fx-background-color: -color-accent-subtle;
+    -fx-border-color: -color-accent;
+}
+
+/*
+ * A control with its label set into the top left of its frame. The control
+ * itself is drawn without background and frame. The label hides the frame
+ * behind it, so it has the colour of the surface that the field lies on.
+ * An active field lights up: its frame, its label and the arrows in it.
+ */
+.labeled-field {
+    -fx-border-color: -color-border;
+    -fx-border-radius: 10px;
+}
+
+.labeled-field:active {
+    -fx-border-color: -color-accent;
+}
+
+.labeled-field:active > .legend {
+    -fx-text-fill: -color-accent;
+}
+
+.labeled-field:active .arrow,
+.labeled-field:active .increment-arrow,
+.labeled-field:active .decrement-arrow {
+    -fx-background-color: -color-accent;
+}
+
+.labeled-field > .text-field,
+.labeled-field > .combo-box,
+.labeled-field > .spinner > .text-field,
+.labeled-field > .spinner > .increment-arrow-button,
+.labeled-field > .spinner > .decrement-arrow-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.labeled-field > .spinner > .increment-arrow-button:hover,
+.labeled-field > .spinner > .decrement-arrow-button:hover {
+    -fx-background-color: -color-control;
+}
+
+.labeled-field > .label {
+    -fx-padding: 0 10px;
+}
+
+.labeled-field > .label.legend {
+    -fx-background-color: -surface-color;
+    -fx-font-size: 12px;
+    -fx-padding: 0 4px;
+}
+
+/* A small round mark in front of a status; without a role it stands for work in progress */
+.status-dot {
+    -fx-fill: -color-text;
+}
+
+.status-dot.success {
+    -fx-fill: -color-success;
+}
+
+.status-dot.danger {
+    -fx-fill: -color-danger;
+}
+
+.status-dot.muted {
+    -fx-fill: -color-text-muted;
+}
+
+/* ---- Text ---- */
+
+/* Text that is there for the moment: a hint, a status, a value that changes with the work */
+.label.muted {
+    -fx-text-fill: -color-text-muted;
+}
+
+.text-title {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+}
+
+/* Smaller than the title, so that a long heading such as the name of a folder does not ask for a wide panel */
+.text-heading {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+
+.text-strong {
+    -fx-font-weight: bold;
+}
+
+.text-small {
+    -fx-font-size: 12px;
+}

@@ -1,253 +1,168 @@
 package com.jk24.audiobookcreator.model;
 
+import java.io.File;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
- * Represents an audiobook with its metadata and collection of audio files.
- * This class is the central model object for the application, containing
- * all the information needed to process and generate an audiobook file.
+ * An audiobook that is being put together: its audio files in playback order,
+ * the metadata to write into the finished file, and the audio quality to use.
  * <p>
- * Key features:
- * - Metadata storage (title, author, series, book number)
- * - Audio quality settings (quality preset, bit rate, sampling rate)
- * - Audio file collection management with reordering capabilities
- * - Immutable access to the audio file collection for thread safety
+ * A text that has not been set is empty, never null.
  */
-public class Audiobook {
+public final class Audiobook {
+    private static final String UNTITLED = "Untitled";
+    private static final String FILE_EXTENSION = ".m4b";
+
+    /** Characters that one system or another does not allow in a file name, and control characters. */
+    private static final Pattern NOT_ALLOWED_IN_FILE_NAMES = Pattern.compile("[\\\\/:*?\"<>|\\p{Cntrl}]");
+
     private String title = "";
     private String author = "";
     private String series = "";
     private int bookNumber = 1;
-    private final List<BookAudio> audioFiles = new ArrayList<>();
-    
-    // Audio quality settings
-    private String audioQuality = "Best"; // Default to best quality
-    private int audioBitRate = 128000;    // Default to best quality (128 kbps)
-    private int audioSamplingRate = 44100; // Default to best quality (44.1 kHz)
-    
+    private File coverImage;
+    private AudioQuality audioQuality = AudioQuality.BEST;
+    private final List<AudioFile> audioFiles = new ArrayList<>();
+
     /**
-     * Creates a new empty audiobook with default values.
-     * Initial book number is set to 1, and other fields are empty strings.
-     * Audio quality defaults to best quality settings.
+     * Creates an audiobook without audio files, as book number 1 in the best audio quality.
      */
     public Audiobook() {
-        // Default constructor with initial values
     }
 
-    // Getters and setters for metadata fields
-    
     /**
-     * Gets the title of the audiobook.
-     * 
-     * @return the audiobook title
+     * Returns a copy of this audiobook that later changes to this audiobook do not reach. Processing works on
+     * such a copy, so that an audiobook can be handed over while the user goes on with the next one.
      */
+    public Audiobook copy() {
+        Audiobook copy = new Audiobook();
+        copy.title = title;
+        copy.author = author;
+        copy.series = series;
+        copy.bookNumber = bookNumber;
+        copy.coverImage = coverImage;
+        copy.audioQuality = audioQuality;
+        copy.audioFiles.addAll(audioFiles);
+        return copy;
+    }
+
+    /**
+     * Returns an empty audiobook to follow this one. The author and the series are carried over and the book
+     * number, if this one has a number, is raised by one, since the next audiobook is often the next book of
+     * the same series.
+     */
+    public Audiobook nextInSeries() {
+        Audiobook next = new Audiobook();
+        next.author = author;
+        next.series = series;
+        next.bookNumber = hasBookNumber() ? bookNumber + 1 : 0;
+        return next;
+    }
+
     public String getTitle() {
         return title;
     }
-    
-    /**
-     * Sets the title of the audiobook.
-     * 
-     * @param title the title to set
-     */
+
     public void setTitle(String title) {
-        this.title = title;
+        this.title = Objects.requireNonNullElse(title, "");
     }
-    
-    /**
-     * Gets the author of the audiobook.
-     * 
-     * @return the audiobook author
-     */
+
     public String getAuthor() {
         return author;
     }
-    
-    /**
-     * Sets the author of the audiobook.
-     * 
-     * @param author the author to set
-     */
+
     public void setAuthor(String author) {
-        this.author = author;
+        this.author = Objects.requireNonNullElse(author, "");
     }
-    
-    /**
-     * Gets the series name of the audiobook.
-     * 
-     * @return the series name
-     */
+
     public String getSeries() {
         return series;
     }
-    
-    /**
-     * Sets the series name of the audiobook.
-     * 
-     * @param series the series name to set
-     */
+
     public void setSeries(String series) {
-        this.series = series;
+        this.series = Objects.requireNonNullElse(series, "");
     }
-    
+
     /**
-     * Gets the book number in the series.
-     * 
-     * @return the book number
+     * Returns the number of this book in its series, or 0 if it has none.
      */
     public int getBookNumber() {
         return bookNumber;
     }
-    
+
     /**
-     * Sets the book number in the series.
-     * 
-     * @param bookNumber the book number to set
+     * Sets the number of this book in its series. A number below 1 means that the book has none.
      */
     public void setBookNumber(int bookNumber) {
-        this.bookNumber = bookNumber;
+        this.bookNumber = Math.max(0, bookNumber);
     }
-    
+
+    public boolean hasBookNumber() {
+        return bookNumber > 0;
+    }
+
     /**
-     * Gets the audio quality preset name.
-     * 
-     * @return the audio quality preset ("Best" or "Book")
+     * Returns the image to embed as cover art, or null if there is none.
      */
-    public String getAudioQuality() {
+    public File getCoverImage() {
+        return coverImage;
+    }
+
+    public void setCoverImage(File coverImage) {
+        this.coverImage = coverImage;
+    }
+
+    public AudioQuality getAudioQuality() {
         return audioQuality;
     }
-    
-    /**
-     * Sets the audio quality preset.
-     * 
-     * @param audioQuality the quality preset to use
-     */
-    public void setAudioQuality(String audioQuality) {
-        this.audioQuality = audioQuality;
+
+    public void setAudioQuality(AudioQuality audioQuality) {
+        this.audioQuality = Objects.requireNonNull(audioQuality);
     }
-    
+
     /**
-     * Gets the audio bit rate for this audiobook.
-     * 
-     * @return the bit rate in bits per second
+     * Returns the audio files in playback order, as they are at this moment. The list cannot be modified.
      */
-    public int getAudioBitRate() {
-        return audioBitRate;
+    public List<AudioFile> getAudioFiles() {
+        return List.copyOf(audioFiles);
     }
-    
-    /**
-     * Sets the audio bit rate for this audiobook.
-     * 
-     * @param audioBitRate the bit rate in bits per second
-     */
-    public void setAudioBitRate(int audioBitRate) {
-        this.audioBitRate = audioBitRate;
-    }
-    
-    /**
-     * Gets the audio sampling rate for this audiobook.
-     * 
-     * @return the sampling rate in Hz
-     */
-    public int getAudioSamplingRate() {
-        return audioSamplingRate;
-    }
-    
-    /**
-     * Sets the audio sampling rate for this audiobook.
-     * 
-     * @param audioSamplingRate the sampling rate in Hz
-     */
-    public void setAudioSamplingRate(int audioSamplingRate) {
-        this.audioSamplingRate = audioSamplingRate;
-    }
-    
-    /**
-     * Sets all audio quality parameters at once using a quality preset.
-     * This method updates audioQuality, audioBitRate and audioSamplingRate.
-     * 
-     * @param quality the quality preset name
-     * @param bitRate the bit rate in bits per second
-     * @param samplingRate the sampling rate in Hz
-     */
-    public void setAudioQualitySettings(String quality, int bitRate, int samplingRate) {
-        this.audioQuality = quality;
-        this.audioBitRate = bitRate;
-        this.audioSamplingRate = samplingRate;
-    }
-    
-    /**
-     * Adds an audio file to the audiobook.
-     * The file will be appended to the end of the current list.
-     * 
-     * @param bookAudio the audio file to add
-     */
-    public void addAudioFile(BookAudio bookAudio) {
-        audioFiles.add(bookAudio);
-    }
-    
-    /**
-     * Removes an audio file from the audiobook.
-     * 
-     * @param bookAudio the audio file to remove
-     */
-    public void removeAudioFile(BookAudio bookAudio) {
-        audioFiles.remove(bookAudio);
-    }
-    
-    /**
-     * Moves an audio file up in the sequence (earlier in playback).
-     * If the file is already at the top, no change occurs.
-     * 
-     * @param bookAudio the audio file to move up
-     */
-    public void moveAudioFileUp(BookAudio bookAudio) {
-        int index = audioFiles.indexOf(bookAudio);
-        if (index > 0) {
-            Collections.swap(audioFiles, index, index - 1);
-        }
-    }
-    
-    /**
-     * Moves an audio file down in the sequence (later in playback).
-     * If the file is already at the bottom, no change occurs.
-     * 
-     * @param bookAudio the audio file to move down
-     */
-    public void moveAudioFileDown(BookAudio bookAudio) {
-        int index = audioFiles.indexOf(bookAudio);
-        if (index >= 0 && index < audioFiles.size() - 1) {
-            Collections.swap(audioFiles, index, index + 1);
-        }
-    }
-    
-    /**
-     * Returns an unmodifiable view of the audio files.
-     * This prevents external code from modifying the collection directly
-     * while still providing access to the contents.
-     * 
-     * @return an unmodifiable list of audio files
-     */
-    public List<BookAudio> getAudioFiles() {
-        return Collections.unmodifiableList(audioFiles);
-    }
-    
-    /**
-     * Checks if the audiobook has any audio files.
-     * 
-     * @return true if the audiobook contains no audio files, false otherwise
-     */
+
     public boolean isEmpty() {
         return audioFiles.isEmpty();
     }
-    
+
     /**
-     * Removes all audio files from the audiobook.
-     * This clears the audiobook content but preserves metadata.
+     * Adds an audio file at the end of the audiobook.
      */
-    public void clearAudioFiles() {
-        audioFiles.clear();
+    public void addAudioFile(AudioFile audioFile) {
+        audioFiles.add(audioFile);
+    }
+
+    /**
+     * Replaces the audio files of the audiobook with the given ones, in the given order.
+     */
+    public void setAudioFiles(List<AudioFile> audioFiles) {
+        // Copied first: the given list may be one that came from this audiobook
+        List<AudioFile> replacement = List.copyOf(audioFiles);
+        this.audioFiles.clear();
+        this.audioFiles.addAll(replacement);
+    }
+
+    /**
+     * Returns the name of the finished file: the book number in two digits and the title, for example
+     * "03 The Title.m4b". A book without a number is named by its title alone, and one without a title is
+     * called "Untitled". Characters that are not allowed in file names are replaced with underscores.
+     */
+    public String getFileName() {
+        String name = NOT_ALLOWED_IN_FILE_NAMES.matcher(title).replaceAll("_").strip();
+        if (name.isEmpty()) {
+            name = UNTITLED;
+        }
+        String number = hasBookNumber() ? String.format(Locale.ROOT, "%02d ", bookNumber) : "";
+        return number + name + FILE_EXTENSION;
     }
 }

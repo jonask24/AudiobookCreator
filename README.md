@@ -1,22 +1,17 @@
 # Audiobook Creator
-A desktop application for creating and managing audiobooks from various audio file formats. This tool helps you combine multiple audio files into a single M4B audiobook file with proper metadata and cover art.
+A desktop application that turns a folder of audio files into one neat M4B audiobook, with title, author, series and cover art.
 
-<img src="./screenshots/DarkModeDemonstrationV2.PNG" alt="" width="800" />
+<img src="./screenshots/dark-mode.png" alt="Audiobook Creator in dark mode" width="800" />
 
 ## Features
-- **Audio File Management**: Add, remove, and reorder audio files with intuitive controls
-- **Drag & Drop Support**: Simply drag audio files into the application
-- **Automatic Sorting**: Smart sorting of audio files based on file names
-- **Cover Image Support**: Automatically finds cover images in audio folders and allows custom image selection
-- **Metadata Editing**: Edit title, author, series name, and book number
-- **M4B Conversion**: Combines multiple audio files into a single M4B file
-- **Smart Metadata**: Automatically suggests metadata based on history and file name
-- **Multi-threading**: Parallel processing for faster conversion of large audiobooks
-- **Dark/Light Themes**: Choose your preferred visual style
-- **Processing Queue**: Process multiple audiobooks simultaneously with visual progress tracking
-- **Audio Quality Choice**: Choose between very high audio quality or reasonable audio quality for books at half the file size
-- **Size Estimation**: Calculate the estimated file size based on the input files and the selected audio quality settings
-- **Cross-Platform**: Available as native installers for Windows and Linux, with a universal JAR that runs anywhere Java is installed
+- **One File per Book**: Turn any number of audio files into a single M4B audiobook
+- **Drag & Drop**: Drop files or whole folders and they line up in the right order, ready to rearrange if you want
+- **Smart Metadata**: Title, author, series and book number, with suggestions that save typing when you work through a series
+- **Cover Art**: Give your book a cover. Images found with your files are suggested automatically
+- **Audio Quality**: Keep the full quality of your files or make smaller ones that still sound good, and see the size before you start
+- **Parallel Processing**: Process several audiobooks at once, using as many CPU threads as you choose
+- **Safe by Design**: Cancelled or failed runs leave nothing behind, and nothing is overwritten unless you say so
+- **Dark and Light Theme**: Choose your preferred visual style
 - **Privacy Friendly**: Works completely offline with no data collection
 
 ## Supported Audio Formats
@@ -24,19 +19,24 @@ A desktop application for creating and managing audiobooks from various audio fi
 - WAV (.wav)
 - AAC (.aac, .m4a)
 - FLAC (.flac)
-- OGG Vorbis (.ogg)
+- OGG (.ogg)
 - M4B (.m4b)
 
 ## Installation
 
 ### Windows
 1. Download the latest `.exe` file from the [Releases](https://github.com/jonask24/AudiobookCreator/releases) page
-2. Run the installer (`AudiobookCreator-x.x.exe`)
-3. Follow the installation wizard instructions
+2. Run the installer and follow its instructions
 
 ### Linux (Debian based)
 1. Download the latest `.deb` file from the [Releases](https://github.com/jonask24/AudiobookCreator/releases) page
-2. Install using package manager:  
-   `sudo apt install ./AudiobookCreator-x.x.deb`
-4. If you want to remove the application:  
+2. Install it with the package manager, with the name of the downloaded file:  
+   `sudo apt install ./audiobook-creator_x.x_amd64.deb`
+3. If you want to remove the application:  
    `sudo apt remove audiobook-creator`
+
+### Without installing (Linux and Windows)
+1. Make sure that Java 25 or newer is installed
+2. Download the latest `.jar` file from the [Releases](https://github.com/jonask24/AudiobookCreator/releases) page
+3. Start it, with the name of the downloaded file:  
+   `java -jar audiobook-creator-x.x.jar`

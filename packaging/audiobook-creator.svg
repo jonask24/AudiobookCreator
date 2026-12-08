@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<title>Audiobook Creator</title>
+<defs>
+<linearGradient id="g-band-icon" gradientUnits="userSpaceOnUse" x1="0" y1="12" x2="0" y2="220">
+<stop offset="0" stop-color="#ffb400"/>
+<stop offset="0.5" stop-color="#ff6a00"/>
+<stop offset="1" stop-color="#b02a1a"/>
+</linearGradient>
+<linearGradient id="g-page-left-icon" gradientUnits="userSpaceOnUse" x1="128" y1="0" x2="60" y2="0">
+<stop offset="0" stop-color="#28267e"/>
+<stop offset="1" stop-color="#1d5cd6"/>
+</linearGradient>
+<linearGradient id="g-page-right-icon" gradientUnits="userSpaceOnUse" x1="128" y1="0" x2="196" y2="0">
+<stop offset="0" stop-color="#28267e"/>
+<stop offset="1" stop-color="#1d5cd6"/>
+</linearGradient>
+<linearGradient id="g-symbol-local-icon" gradientUnits="userSpaceOnUse" x1="-28" y1="-36" x2="28" y2="36">
+<stop offset="0" stop-color="#ffd045"/>
+<stop offset="1" stop-color="#ff943c"/>
+</linearGradient>
+</defs>
+<g transform="translate(0 10)">
+<path d="M24.0 130.0 A104 104 0 0 1 232.0 130.0" fill="none" stroke="url(#g-band-icon)" stroke-width="12" stroke-linecap="butt"/>
+<path d="M37.1 77.5 A105 105 0 0 1 218.9 77.5" fill="none" stroke="url(#g-band-icon)" stroke-width="28" stroke-linecap="butt"/>
+<rect x="6" y="122" width="38" height="98" rx="17" fill="url(#g-band-icon)"/>
+<rect x="212" y="122" width="38" height="98" rx="17" fill="url(#g-band-icon)"/>
+<rect x="37" y="131" width="15" height="80" rx="6" fill="#7a1c0e"/>
+<rect x="204" y="131" width="15" height="80" rx="6" fill="#7a1c0e"/>
+<g transform="translate(0 3)">
+<path d="M128.0 112 C108 98 84 96 60 102 V212 C84 206 108 208 128.0 222 Z" fill="#1a5fb4"/>
+<path d="M128.0 112 C148 98 172 96 196 102 V212 C172 206 148 208 128.0 222 Z" fill="#1a5fb4"/>
+</g>
+<path d="M128.0 112 C108 98 84 96 60 102 V212 C84 206 108 208 128.0 222 Z" fill="url(#g-page-left-icon)"/>
+<path d="M128.0 112 C148 98 172 96 196 102 V212 C172 206 148 208 128.0 222 Z" fill="url(#g-page-right-icon)"/>
+<path d="M-48 0 H-33 C-29 0 -28 -9 -24 -9 C-19 -9 -19 15 -14 15 C-8 15 -7 -36 0 -36 C7 -36 7 30 13 30 C18 30 19 -9 24 -9 C28 -9 29 0 33 0 H48" transform="translate(128 158) scale(0.95)" fill="none" stroke="url(#g-symbol-local-icon)" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>
